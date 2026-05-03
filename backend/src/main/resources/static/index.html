@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线英汉词典 - Online Dictionary</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/element-plus"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body, #app {
+            height: 100%;
+            font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+        }
+        .app-container {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .app-header {
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            padding: 16px 24px;
+        }
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .app-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: #409eff;
+        }
+        .app-subtitle {
+            font-size: 14px;
+            color: #909399;
+        }
+        .app-main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        .main-tabs {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+        }
+        .app-footer {
+            background: rgba(255, 255, 255, 0.95);
+            text-align: center;
+            padding: 20px;
+            color: #909399;
+            font-size: 14px;
+        }
+        .search-card {
+            margin-bottom: 20px;
+        }
+        .result-card {
+            margin-top: 20px;
+        }
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .word-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .word-text {
+            font-size: 28px;
+            font-weight: 600;
+            color: #303133;
+        }
+        .phonetic {
+            font-size: 18px;
+            color: #909399;
+            font-style: italic;
+        }
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .meanings {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        .meaning-item {
+            padding: 16px;
+            background: #f5f7fa;
+            border-radius: 8px;
+        }
+        .part-of-speech {
+            margin-bottom: 12px;
+        }
+        .definitions {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .definition-item {
+            padding-left: 8px;
+        }
+        .definition-text {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #303133;
+        }
+        .def-number {
+            color: #909399;
+            margin-right: 4px;
+        }
+        .example {
+            margin-top: 8px;
+            padding-left: 24px;
+            font-style: italic;
+            color: #606266;
+        }
+        .synonyms {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e4e7ed;
+        }
+        .synonyms-label {
+            font-size: 13px;
+            color: #909399;
+            margin-right: 8px;
+        }
+        .batch-upload {
+            text-align: center;
+            padding: 40px;
+            border: 2px dashed #dcdfe6;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .batch-upload:hover {
+            border-color: #409eff;
+        }
+        .batch-input {
+            margin-bottom: 20px;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .word-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .word-link {
+            font-weight: 600;
+            color: #409eff;
+            cursor: pointer;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <div class="app-header">
+                <div class="header-content">
+                    <h1 class="app-title">📚 在线英汉词典</h1>
+                    <span class="app-subtitle">Online Dictionary</span>
+                </div>
+            </div>
+            
+            <div class="app-main">
+                <el-tabs v-model="activeTab" class="main-tabs">
+                    <el-tab-pane label="单词查询" name="lookup">
+                        <el-card class="search-card">
+                            <template #header>
+                                <span>🔍 查询单词</span>
+                            </template>
+                            <el-input
+                                v-model="searchWord"
+                                placeholder="请输入英文单词"
+                                size="large"
+                                @keyup.enter="handleSearch"
+                                :disabled="loading"
+                                clearable
+                            >
+                                <template #append>
+                                    <el-button 
+                                        type="primary" 
+                                        @click="handleSearch"
+                                        :loading="loading"
+                                    >
+                                        查询
+                                    </el-button>
+                                </template>
+                            </el-input>
+                        </el-card>
+                        
+                        <el-alert
+                            v-if="error"
+                            :title="error"
+                            type="error"
+                            show-icon
+                            :closable="false"
+                            style="margin-bottom: 20px;"
+                        />
+                        
+                        <el-card v-if="wordResult" class="result-card">
+                            <template #header>
+                                <div class="result-header">
+                                    <div class="word-info">
+                                        <span class="word-text">{{ wordResult.word }}</span>
+                                        <span class="phonetic" v-if="wordResult.phonetic">{{ wordResult.phonetic }}</span>
+                                    </div>
+                                    <div class="header-actions">
+                                        <el-button 
+                                            :type="isFavorite ? 'danger' : 'default'"
+                                            @click="toggleFavorite"
+                                            circle
+                                            title="收藏"
+                                        >
+                                            <el-icon><Star /></el-icon>
+                                        </el-button>
+                                        <el-button 
+                                            type="primary" 
+                                            @click="playAudio"
+                                            circle
+                                            title="播放发音"
+                                            :loading="playing"
+                                        >
+                                            <el-icon><Volume /></el-icon>
+                                        </el-button>
+                                    </div>
+                                </div>
+                            </template>
+                            
+                            <div class="meanings">
+                                <div 
+                                    v-for="(meaning, index) in wordResult.meanings" 
+                                    :key="index"
+                                    class="meaning-item"
+                                >
+                                    <el-tag type="primary" class="part-of-speech">
+                                        {{ meaning.partOfSpeech }}
+                                    </el-tag>
+                                    
+                                    <div class="definitions">
+                                        <div 
+                                            v-for="(def, defIndex) in meaning.definitions" 
+                                            :key="defIndex"
+                                            class="definition-item"
+                                        >
+                                            <div class="definition-text">
+                                                <span class="def-number">{{ defIndex + 1 }}.</span>
+                                                {{ def.definition }}
+                                            </div>
+                                            <div v-if="def.example" class="example">
+                                                <span>例: </span>
+                                                <span>{{ def.example }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div v-if="meaning.synonyms && meaning.synonyms.length > 0" class="synonyms">
+                                        <span class="synonyms-label">同义词:</span>
+                                        <el-tag 
+                                            v-for="(syn, sIndex) in meaning.synonyms.slice(0, 5)" 
+                                            :key="sIndex"
+                                            size="small"
+                                            style="margin-right: 8px; margin-bottom: 4px;"
+                                        >
+                                            {{ syn }}
+                                        </el-tag>
+                                    </div>
+                                </div>
+                            </div>
+                        </el-card>
+                    </el-tab-pane>
+                    
+                    <el-tab-pane label="批量查询" name="batch">
+                        <el-card>
+                            <template #header>
+                                <span>📁 批量查询</span>
+                            </template>
+                            
+                            <div class="batch-upload" @click="triggerUpload">
+                                <input 
+                                    type="file" 
+                                    ref="fileInput"
+                                    accept=".txt,.csv"
+                                    style="display: none;"
+                                    @change="handleFileChange"
+                                />
+                                <el-icon size="48" color="#409eff"><UploadFilled /></el-icon>
+                                <p style="margin-top: 16px; color: #606266;">点击上传或拖拽文件到此处</p>
+                                <p style="font-size: 12px; color: #909399; margin-top: 8px;">支持 TXT 或 CSV 文件，每行一个单词</p>
+                            </div>
+                            
+                            <el-divider>或</el-divider>
+                            
+                            <el-input
+                                v-model="batchWords"
+                                type="textarea"
+                                :rows="5"
+                                placeholder="请输入单词，每行一个&#10;例如：&#10;hello&#10;world&#10;dictionary"
+                                class="batch-input"
+                            />
+                            
+                            <div class="action-buttons">
+                                <el-button 
+                                    type="primary" 
+                                    @click="handleBatchLookup"
+                                    :loading="batchLoading"
+                                    :disabled="!canBatchLookup"
+                                    size="large"
+                                >
+                                    开始查询
+                                </el-button>
+                                <el-button 
+                                    @click="clearBatch"
+                                    :disabled="batchLoading"
+                                    size="large"
+                                >
+                                    清空
+                                </el-button>
+                                <el-button 
+                                    type="success" 
+                                    @click="exportResults"
+                                    :disabled="batchResults.length === 0"
+                                    size="large"
+                                >
+                                    导出 CSV
+                                </el-button>
+                            </div>
+                            
+                            <el-table v-if="batchResults.length > 0" :data="batchResults" stripe>
+                                <el-table-column prop="word" label="单词" width="150">
+                                    <template #default="scope">
+                                        <div class="word-cell">
+                                            <span class="word-link" @click="lookupFromBatch(scope.row.word)">
+                                                {{ scope.row.word }}
+                                            </span>
+                                        </div>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="phonetic" label="音标" width="120">
+                                    <template #default="scope">
+                                        <span v-if="scope.row.success && scope.row.phonetic">
+                                            {{ scope.row.phonetic }}
+                                        </span>
+                                        <span v-else>-</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="success" label="状态" width="80">
+                                    <template #default="scope">
+                                        <el-tag :type="scope.row.success ? 'success' : 'danger'" size="small">
+                                            {{ scope.row.success ? '成功' : '失败' }}
+                                        </el-tag>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="meanings" label="释义">
+                                    <template #default="scope">
+                                        <div v-if="scope.row.success && scope.row.meanings">
+                                            <div v-for="(m, idx) in scope.row.meanings.slice(0, 2)" :key="idx">
+                                                <el-tag size="small" type="primary" style="margin-right: 8px;">
+                                                    {{ m.partOfSpeech }}
+                                                </el-tag>
+                                                <span v-if="m.definitions && m.definitions.length > 0">
+                                                    {{ m.definitions[0].definition }}
+                                                </span>
+                                            </div>
+                                            <div v-if="scope.row.meanings.length > 2" style="color: #909399; font-size: 12px;">
+                                                ... 还有 {{ scope.row.meanings.length - 2 }} 个释义
+                                            </div>
+                                        </div>
+                                        <div v-else-if="!scope.row.success" style="color: #f56c6c; font-size: 12px;">
+                                            {{ scope.row.errorMessage }}
+                                        </div>
+                                        <span v-else>-</span>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </el-card>
+                    </el-tab-pane>
+                    
+                    <el-tab-pane label="历史记录" name="history">
+                        <el-card>
+                            <template #header>
+                                <div class="card-header">
+                                    <span>📜 查询历史</span>
+                                    <el-button 
+                                        type="danger" 
+                                        size="small"
+                                        @click="clearHistory"
+                                        :disabled="history.length === 0"
+                                    >
+                                        清空历史
+                                    </el-button>
+                                </div>
+                            </template>
+                            
+                            <el-empty v-if="history.length === 0" description="暂无查询历史" />
+                            
+                            <el-table v-else :data="history" stripe>
+                                <el-table-column label="序号" width="70" align="center">
+                                    <template #default="scope">
+                                        {{ scope.$index + 1 }}
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="wordText" label="单词" width="200">
+                                    <template #default="scope">
+                                        <span class="word-link" @click="lookupFromHistory(scope.row.wordText)">
+                                            {{ scope.row.wordText }}
+                                        </span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="searchTime" label="查询时间" width="200">
+                                    <template #default="scope">
+                                        {{ formatTime(scope.row.searchTime) }}
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="操作" width="150" align="center">
+                                    <template #default="scope">
+                                        <el-button 
+                                            type="primary" 
+                                            size="small"
+                                            @click="lookupFromHistory(scope.row.wordText)"
+                                        >
+                                            查询
+                                        </el-button>
+                                        <el-button 
+                                            type="primary" 
+                                            size="small"
+                                            circle
+                                            @click="addFavoriteFromHistory(scope.row.wordText)"
+                                        >
+                                            <el-icon><Star /></el-icon>
+                                        </el-button>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </el-card>
+                    </el-tab-pane>
+                    
+                    <el-tab-pane label="收藏夹" name="favorites">
+                        <el-card>
+                            <template #header>
+                                <div class="card-header">
+                                    <span>⭐ 收藏夹</span>
+                                    <el-button 
+                                        type="danger" 
+                                        size="small"
+                                        @click="clearFavorites"
+                                        :disabled="favorites.length === 0"
+                                    >
+                                        清空收藏
+                                    </el-button>
+                                </div>
+                            </template>
+                            
+                            <el-empty v-if="favorites.length === 0" description="暂无收藏的单词" />
+                            
+                            <el-table v-else :data="favorites" stripe>
+                                <el-table-column label="序号" width="70" align="center">
+                                    <template #default="scope">
+                                        {{ scope.$index + 1 }}
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="wordText" label="单词" width="200">
+                                    <template #default="scope">
+                                        <span class="word-link" @click="lookupFromFavorite(scope.row.wordText)">
+                                            {{ scope.row.wordText }}
+                                        </span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="createdAt" label="收藏时间" width="200">
+                                    <template #default="scope">
+                                        {{ formatTime(scope.row.createdAt) }}
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="操作" width="200" align="center">
+                                    <template #default="scope">
+                                        <el-button 
+                                            type="primary" 
+                                            size="small"
+                                            @click="lookupFromFavorite(scope.row.wordText)"
+                                        >
+                                            查询
+                                        </el-button>
+                                        <el-button 
+                                            type="warning" 
+                                            size="small"
+                                            circle
+                                            @click="playWord(scope.row.wordText)"
+                                        >
+                                            <el-icon><Volume /></el-icon>
+                                        </el-button>
+                                        <el-button 
+                                            type="danger" 
+                                            size="small"
+                                            circle
+                                            @click="removeFavorite(scope.row.wordText)"
+                                        >
+                                            <el-icon><Delete /></el-icon>
+                                        </el-button>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </el-card>
+                    </el-tab-pane>
+                </el-tabs>
+            </div>
+            
+            <div class="app-footer">
+                <span>在线英汉词典 | Powered by Free Dictionary API</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+        const { ElMessage, ElMessageBox } = ElementPlus;
+
+        const api = axios.create({
+            baseURL: '/api',
+            timeout: 30000
+        });
+
+        createApp({
+            setup() {
+                const activeTab = ref('lookup');
+                const searchWord = ref('');
+                const loading = ref(false);
+                const error = ref('');
+                const wordResult = ref(null);
+                const isFavorite = ref(false);
+                const playing = ref(false);
+                const audioElement = ref(null);
+                
+                const batchWords = ref('');
+                const batchLoading = ref(false);
+                const batchResults = ref([]);
+                const fileInput = ref(null);
+                
+                const history = ref([]);
+                const favorites = ref([]);
+
+                const canBatchLookup = computed(() => {
+                    return (batchWords.value.trim().length > 0) && !batchLoading.value;
+                });
+
+                const handleSearch = async () => {
+                    if (!searchWord.value.trim()) {
+                        ElMessage.warning('请输入单词');
+                        return;
+                    }
+                    
+                    loading.value = true;
+                    error.value = '';
+                    wordResult.value = null;
+                    
+                    try {
+                        const response = await api.get(`/words/lookup/${encodeURIComponent(searchWord.value.trim())}`);
+                        wordResult.value = response.data;
+                        await checkIfFavorite();
+                        await loadHistory();
+                    } catch (err) {
+                        if (err.response && err.response.status === 404) {
+                            error.value = `未找到单词 "${searchWord.value.trim()}" 的定义`;
+                        } else {
+                            error.value = '查询失败，请稍后重试';
+                        }
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const checkIfFavorite = async () => {
+                    if (!wordResult.value) return;
+                    try {
+                        const response = await api.get(`/favorites/check/${encodeURIComponent(wordResult.value.word)}`);
+                        isFavorite.value = response.data.isFavorite;
+                    } catch (err) {
+                        console.error('Failed to check favorite:', err);
+                    }
+                };
+
+                const toggleFavorite = async () => {
+                    if (!wordResult.value) return;
+                    try {
+                        if (isFavorite.value) {
+                            await api.delete(`/favorites/${encodeURIComponent(wordResult.value.word)}`);
+                            ElMessage.success('已取消收藏');
+                        } else {
+                            await api.post(`/favorites/${encodeURIComponent(wordResult.value.word)}`);
+                            ElMessage.success('已添加到收藏夹');
+                        }
+                        isFavorite.value = !isFavorite.value;
+                        await loadFavorites();
+                    } catch (err) {
+                        ElMessage.error('操作失败');
+                    }
+                };
+
+                const playAudio = async () => {
+                    if (!wordResult.value) return;
+                    
+                    if (wordResult.value.audioUrl && wordResult.value.audioUrl.trim()) {
+                        try {
+                            playing.value = true;
+                            if (!audioElement.value) {
+                                audioElement.value = new Audio(wordResult.value.audioUrl);
+                                audioElement.value.onended = () => {
+                                    playing.value = false;
+                                };
+                                audioElement.value.onerror = () => {
+                                    playing.value = false;
+                                    playFromTTS(wordResult.value.word);
+                                };
+                            }
+                            await audioElement.value.play();
+                        } catch (err) {
+                            playing.value = false;
+                            playFromTTS(wordResult.value.word);
+                        }
+                    } else {
+                        playFromTTS(wordResult.value.word);
+                    }
+                };
+
+                const playFromTTS = (word) => {
+                    if (!window.speechSynthesis) {
+                        ElMessage.warning('您的浏览器不支持语音合成');
+                        return;
+                    }
+                    playing.value = true;
+                    const utterance = new SpeechSynthesisUtterance(word);
+                    utterance.lang = 'en-US';
+                    utterance.rate = 0.9;
+                    utterance.onend = () => {
+                        playing.value = false;
+                    };
+                    utterance.onerror = () => {
+                        playing.value = false;
+                    };
+                    window.speechSynthesis.speak(utterance);
+                };
+
+                const playWord = (word) => {
+                    playFromTTS(word);
+                };
+
+                const triggerUpload = () => {
+                    fileInput.value.click();
+                };
+
+                const handleFileChange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        batchWords.value = event.target.result;
+                    };
+                    reader.readAsText(file);
+                };
+
+                const handleBatchLookup = async () => {
+                    let words = parseWordsFromText(batchWords.value);
+                    
+                    if (words.length === 0) {
+                        ElMessage.warning('未找到有效单词');
+                        return;
+                    }
+                    
+                    if (words.length > 100) {
+                        ElMessage.warning('单次最多查询 100 个单词，已自动截取前 100 个');
+                        words = words.slice(0, 100);
+                    }
+                    
+                    batchLoading.value = true;
+                    batchResults.value = [];
+                    
+                    try {
+                        const response = await api.post('/batch/lookup', { words });
+                        batchResults.value = response.data;
+                        const successCount = batchResults.value.filter(r => r.success).length;
+                        ElMessage.success(`查询完成，成功 ${successCount} 个，失败 ${batchResults.value.length - successCount} 个`);
+                    } catch (err) {
+                        ElMessage.error('批量查询失败');
+                    } finally {
+                        batchLoading.value = false;
+                    }
+                };
+
+                const parseWordsFromText = (text) => {
+                    return text.split(/[\r\n]+/)
+                        .map(line => line.trim())
+                        .filter(line => line.length > 0 && /^[a-zA-Z\s'-]+$/.test(line))
+                        .filter((word, index, self) => self.indexOf(word) === index);
+                };
+
+                const clearBatch = () => {
+                    batchWords.value = '';
+                    batchResults.value = [];
+                };
+
+                const exportResults = () => {
+                    if (batchResults.value.length === 0) {
+                        ElMessage.warning('没有可导出的数据');
+                        return;
+                    }
+                    
+                    api.post('/batch/export', batchResults.value, { responseType: 'blob' })
+                        .then(response => {
+                            const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.href = url;
+                            link.download = `dictionary_results_${new Date().toISOString().slice(0, 10)}.csv`;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            URL.revokeObjectURL(url);
+                            ElMessage.success('导出成功');
+                        })
+                        .catch(() => {
+                            ElMessage.error('导出失败');
+                        });
+                };
+
+                const lookupFromBatch = (word) => {
+                    searchWord.value = word;
+                    activeTab.value = 'lookup';
+                    handleSearch();
+                };
+
+                const loadHistory = async () => {
+                    try {
+                        const response = await api.get('/history');
+                        history.value = response.data;
+                    } catch (err) {
+                        console.error('Failed to load history:', err);
+                    }
+                };
+
+                const lookupFromHistory = (word) => {
+                    searchWord.value = word;
+                    activeTab.value = 'lookup';
+                    handleSearch();
+                };
+
+                const addFavoriteFromHistory = async (word) => {
+                    try {
+                        await api.post(`/favorites/${encodeURIComponent(word)}`);
+                        ElMessage.success('已添加到收藏夹');
+                        await loadFavorites();
+                    } catch (err) {
+                        ElMessage.error('添加失败');
+                    }
+                };
+
+                const clearHistory = async () => {
+                    try {
+                        await ElMessageBox.confirm(
+                            '确定要清空所有查询历史吗？',
+                            '提示',
+                            {
+                                confirmButtonText: '确定',
+                                cancelButtonText: '取消',
+                                type: 'warning'
+                            }
+                        );
+                        await api.delete('/history');
+                        history.value = [];
+                        ElMessage.success('历史记录已清空');
+                    } catch (err) {
+                        if (err !== 'cancel') {
+                            ElMessage.error('操作失败');
+                        }
+                    }
+                };
+
+                const loadFavorites = async () => {
+                    try {
+                        const response = await api.get('/favorites');
+                        favorites.value = response.data;
+                    } catch (err) {
+                        console.error('Failed to load favorites:', err);
+                    }
+                };
+
+                const lookupFromFavorite = (word) => {
+                    searchWord.value = word;
+                    activeTab.value = 'lookup';
+                    handleSearch();
+                };
+
+                const removeFavorite = async (word) => {
+                    try {
+                        await ElMessageBox.confirm(
+                            `确定要取消收藏单词 "${word}" 吗？`,
+                            '提示',
+                            {
+                                confirmButtonText: '确定',
+                                cancelButtonText: '取消',
+                                type: 'warning'
+                            }
+                        );
+                        await api.delete(`/favorites/${encodeURIComponent(word)}`);
+                        await loadFavorites();
+                        ElMessage.success('已取消收藏');
+                    } catch (err) {
+                        if (err !== 'cancel') {
+                            ElMessage.error('操作失败');
+                        }
+                    }
+                };
+
+                const clearFavorites = async () => {
+                    try {
+                        await ElMessageBox.confirm(
+                            '确定要清空所有收藏吗？',
+                            '提示',
+                            {
+                                confirmButtonText: '确定',
+                                cancelButtonText: '取消',
+                                type: 'warning'
+                            }
+                        );
+                        await api.delete('/favorites');
+                        favorites.value = [];
+                        ElMessage.success('收藏已清空');
+                    } catch (err) {
+                        if (err !== 'cancel') {
+                            ElMessage.error('操作失败');
+                        }
+                    }
+                };
+
+                const formatTime = (time) => {
+                    if (!time) return '-';
+                    const date = new Date(time);
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                };
+
+                onMounted(() => {
+                    loadHistory();
+                    loadFavorites();
+                });
+
+                return {
+                    activeTab,
+                    searchWord,
+                    loading,
+                    error,
+                    wordResult,
+                    isFavorite,
+                    playing,
+                    handleSearch,
+                    toggleFavorite,
+                    playAudio,
+                    batchWords,
+                    batchLoading,
+                    batchResults,
+                    canBatchLookup,
+                    fileInput,
+                    triggerUpload,
+                    handleFileChange,
+                    handleBatchLookup,
+                    clearBatch,
+                    exportResults,
+                    lookupFromBatch,
+                    history,
+                    lookupFromHistory,
+                    addFavoriteFromHistory,
+                    clearHistory,
+                    favorites,
+                    lookupFromFavorite,
+                    removeFavorite,
+                    clearFavorites,
+                    playWord,
+                    formatTime
+                };
+            }
+        })
+        .use(ElementPlus)
+        .mount('#app');
+    </script>
+</body>
+</html>

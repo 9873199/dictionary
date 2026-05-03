@@ -1,0 +1,58 @@
+# 服务器配置
+server:
+  port: 8080
+
+# 应用名称
+spring:
+  application:
+    name: online-dictionary
+
+  # 数据源配置 - H2 内存数据库
+  datasource:
+    url: jdbc:h2:mem:dictionarydb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+
+  # H2 控制台配置
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  # JPA 配置
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+# 字典 API 配置
+dictionary:
+  api:
+    url: https://api.dictionaryapi.dev/api/v2/entries/en/
+
+# 线程池配置（批量查询）
+app:
+  thread-pool:
+    core-size: 5
+    max-size: 5
+    queue-capacity: 100
+    keep-alive-seconds: 60
+
+# 历史记录配置
+history:
+  max-count: 20
+
+# 批量查询限制
+batch:
+  max-words: 100
+
+# 日志配置
+logging:
+  level:
+    com.dictionary: DEBUG
+    org.springframework.web: INFO
